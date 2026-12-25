@@ -20,11 +20,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         racket-version: ["9.0", "9.3"]
-        # Fast PR feedback: latest Racket on all three OSes, legacy 9.0
-        # on Linux. Every main push still exercises the full 3 x 2 matrix.
-        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-latest","racket-version":"9.0"},{"os":"macos-latest","racket-version":"9.0"}]' || '[]') }}
+        # Fast PR feedback: latest Racket everywhere, legacy 9.0 only on Linux
+        # and macOS. Every main push still exercises the full 3 x 2 matrix.
+        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-latest","racket-version":"9.0"}]' || '[]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -32,6 +32,40 @@ jobs:
         with:
           version: ${{ matrix.racket-version }}
       # Development follows Switchboard main; the public catalog may lag.
+      - name: Install latest Switchboard package
+        run: raco pkg install --auto --no-docs --name switchboard https://github.com/turlamai-labs/switchboard.git
+      - name: Install package
+        run: raco pkg install --auto --no-docs --name sonar "${{ github.workspace }}"
+      - name: Compile
+        run: raco make sonar/main.rkt sonar/switchboard.rkt sonar-doc/scribblings/sonar.scrbl examples/semantic-search.rkt
+      - name: Test
+        run: raco test -p sonar
+
+
+  # Hosted macOS minutes are exhausted on the free plan. The macOS leg runs on
+  # the organization's Apple-silicon self-hosted runner, never for fork pull requests.
+  test-macos:
+    timeout-minutes: 20
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    strategy:
+      fail-fast: false
+      matrix:
+        racket-version: ["9.0", "9.3"]
+    runs-on: [self-hosted, macos-vmpal]
+    steps:
+      # The runner reaches mirror.racket-lang.org but not download.racket-lang.org, and
+      # setup-racket needs passwordless sudo on macOS, so Racket is preinstalled on it.
+      - name: Select Racket ${{ matrix.racket-version }}
+        shell: bash
+        run: echo "$HOME/tools/racket-${{ matrix.racket-version }}/bin" >> "$GITHUB_PATH"
+      # The runner's Racket installation persists between jobs; drop the package
+      # of an earlier run so the current sources are installed fresh.
+      - name: Remove package left by an earlier run
+        shell: bash
+        run: |
+          for scope in installation user; do
+            raco pkg uninstall --force --batch --no-setup --scope "$scope" sonar 2>/dev/null || true
+          done
       - name: Install latest Switchboard package
         run: raco pkg install --auto --no-docs --name switchboard https://github.com/turlamai-labs/switchboard.git
       - name: Install package
