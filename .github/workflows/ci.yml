@@ -68,7 +68,12 @@ jobs:
             raco pkg uninstall --force --batch --no-setup --scope "$scope" sonar 2>/dev/null || true
           done
       - name: Install latest Switchboard package
-        run: raco pkg install --auto --no-docs --name switchboard https://github.com/turlamai-labs/switchboard.git
+        shell: bash
+        run: |
+          for scope in installation user; do
+            raco pkg uninstall --force --batch --no-setup --scope "$scope" switchboard 2>/dev/null || true
+          done
+          raco pkg install --auto --no-docs --name switchboard https://github.com/turlamai-labs/switchboard.git
       - name: Install package
         run: raco pkg install --auto --no-docs --name sonar "${{ github.workspace }}"
       - name: Compile
@@ -86,7 +91,12 @@ jobs:
           version: "9.3"
       # Development follows Switchboard main; the public catalog may lag.
       - name: Install latest Switchboard package
-        run: raco pkg install --auto --no-docs --name switchboard https://github.com/turlamai-labs/switchboard.git
+        shell: bash
+        run: |
+          for scope in installation user; do
+            raco pkg uninstall --force --batch --no-setup --scope "$scope" switchboard 2>/dev/null || true
+          done
+          raco pkg install --auto --no-docs --name switchboard https://github.com/turlamai-labs/switchboard.git
       - name: Install package with documentation
         run: raco pkg install --auto --name sonar "${{ github.workspace }}"
       - name: Check declared package dependencies
