@@ -43,9 +43,11 @@ jobs:
           "CI_RACKET_ROOTS=$bundle" >> $env:GITHUB_ENV
       # Development follows Switchboard main; the public catalog may lag.
       - name: Install latest Switchboard package
-        run: racket -e '(begin (require openssl) (when (eq? (system-type) (quote windows)) (ssl-default-verify-sources (list (getenv "CI_RACKET_ROOTS")))) (dynamic-require (quote (submod pkg/main main)) #f))' -- install --auto --no-docs --name switchboard https://github.com/turlamai-labs/switchboard.git
+        run: |
+          racket -e '(begin (require openssl) (when (eq? (system-type) (quote windows)) (ssl-default-verify-sources (list (getenv "CI_RACKET_ROOTS")))) (dynamic-require (quote (submod pkg/main main)) #f))' -- install --auto --no-docs --name switchboard https://github.com/turlamai-labs/switchboard.git
       - name: Install package
-        run: racket -e '(begin (require openssl) (when (eq? (system-type) (quote windows)) (ssl-default-verify-sources (list (getenv "CI_RACKET_ROOTS")))) (dynamic-require (quote (submod pkg/main main)) #f))' -- install --auto --no-docs --name sonar "${{ github.workspace }}"
+        run: |
+          racket -e '(begin (require openssl) (when (eq? (system-type) (quote windows)) (ssl-default-verify-sources (list (getenv "CI_RACKET_ROOTS")))) (dynamic-require (quote (submod pkg/main main)) #f))' -- install --auto --no-docs --name sonar "${{ github.workspace }}"
       - name: Compile
         run: raco make sonar/main.rkt sonar/switchboard.rkt sonar-doc/scribblings/sonar.scrbl examples/semantic-search.rkt
       - name: Test
