@@ -2,8 +2,10 @@ name: CI
 
 on:
   push:
+    paths-ignore: ["README.md", "README.zh-CN.md"]
     branches: [main]
   pull_request:
+    paths-ignore: ["README.md", "README.zh-CN.md"]
 
 permissions:
   contents: read
@@ -31,11 +33,21 @@ jobs:
       - uses: Bogdanp/setup-racket@v1.15
         with:
           version: ${{ matrix.racket-version }}
+      - name: Use verified Mozilla roots for Racket on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bundle = Join-Path $env:RUNNER_TEMP 'racket-trusted-roots.pem'
+          node -e 'const roots=require("node:tls").rootCertificates; if(roots.length<50) process.exit(1); require("node:fs").writeFileSync(process.argv[1], roots.join("\n")+"\n",{flag:"wx"})' $bundle
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $bundle -PathType Leaf)) { throw 'Missing trusted roots' }
+          "CI_RACKET_ROOTS=$bundle" >> $env:GITHUB_ENV
       # Development follows Switchboard main; the public catalog may lag.
       - name: Install latest Switchboard package
-        run: raco pkg install --auto --no-docs --name switchboard https://github.com/turlamai-labs/switchboard.git
+        run: |
+          racket -e '(begin (require openssl) (when (eq? (system-type) (quote windows)) (ssl-default-verify-sources (list (getenv "CI_RACKET_ROOTS")))) (dynamic-require (quote (submod pkg/main main)) #f))' -- install --auto --no-docs --name switchboard https://github.com/turlamai-labs/switchboard.git
       - name: Install package
-        run: raco pkg install --auto --no-docs --name sonar "${{ github.workspace }}"
+        run: |
+          racket -e '(begin (require openssl) (when (eq? (system-type) (quote windows)) (ssl-default-verify-sources (list (getenv "CI_RACKET_ROOTS")))) (dynamic-require (quote (submod pkg/main main)) #f))' -- install --auto --no-docs --name sonar "${{ github.workspace }}"
       - name: Compile
         run: raco make sonar/main.rkt sonar/switchboard.rkt sonar-doc/scribblings/sonar.scrbl examples/semantic-search.rkt
       - name: Test
